@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
 const extra = (Constants.expoConfig && Constants.expoConfig.extra) || {};
-export const DEFAULT_SERVER_URL = extra.defaultServerUrl || 'http://192.168.1.10:9999';
+export const DEFAULT_SERVER_URL = extra.defaultServerUrl || 'http://127.0.0.1';
 
 const KEYS = {
   serverUrl: 'nx_native_server_url',
@@ -76,5 +76,5 @@ export async function loadChats(userId) {
 
 export async function saveChats(userId, chats) {
   if (!userId) return;
-  await AsyncStorage.setItem('nx_native_chats_' + userId, JSON.stringify((chats || []).slice(0, 60)));
+  await AsyncStorage.setItem('nx_native_chats_' + userId, JSON.stringify((chats || []).slice(0, 80)));
 }

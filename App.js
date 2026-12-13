@@ -27,8 +27,8 @@ export default function App() {
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color={COLORS.accent} />
+        <StatusBar style="light" backgroundColor={COLORS.bg} />
+        <ActivityIndicator size="small" color={COLORS.textSoft} />
       </View>
     );
   }
@@ -36,7 +36,7 @@ export default function App() {
   if (!session.token || !session.user) {
     return (
       <>
-        <StatusBar style="light" />
+        <StatusBar style="light" backgroundColor={COLORS.bg} />
         <AuthScreen
           initialServerUrl={session.serverUrl}
           onLoggedIn={async ({ serverUrl, token, user }) => {
@@ -50,7 +50,7 @@ export default function App() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="light" backgroundColor={COLORS.bg} />
       <ChatScreen
         serverUrl={session.serverUrl}
         token={session.token}

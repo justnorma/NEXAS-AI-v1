@@ -5,11 +5,15 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Image,
   StyleSheet,
   ScrollView,
-  Alert
+  Alert,
+  Platform,
+  StatusBar
 } from 'react-native';
 import { checkServer, updateProfile } from '../api';
+import { ICONS } from '../icons';
 import { saveServerUrl } from '../storage';
 import { APP_VERSION, COLORS, IS_BETA, PACKAGE_NAME } from '../theme';
 
@@ -25,6 +29,7 @@ export default function SettingsScreen({
   onLogout
 }) {
   const [urlDraft, setUrlDraft] = useState(serverUrl);
+  const [srvOk, setSrvOk] = useState(null);
   const [srvStatus, setSrvStatus] = useState('');
   const [newUsername, setNewUsername] = useState((user && user.username) || '');
   const [curPwd, setCurPwd] = useState('');
@@ -41,19 +46,23 @@ export default function SettingsScreen({
       setMsg('');
       setErr('');
       setSrvStatus('');
+      setSrvOk(null);
     }
   }, [visible, serverUrl, user]);
 
   const handleSaveServer = async () => {
     setSrvStatus('Đang kiểm tra...');
+    setSrvOk(null);
     try {
       const clean = await saveServerUrl(urlDraft);
       const info = await checkServer(clean, IS_BETA ? 'beta' : 'stable');
       onServerChange(clean);
-      setSrvStatus('Đã lưu • Server ' + (info.version || 'OK'));
+      setSrvOk(true);
+      setSrvStatus('Đã lưu · Server ' + (info.version || 'OK'));
     } catch (e) {
       const clean = await saveServerUrl(urlDraft);
       onServerChange(clean);
+      setSrvOk(false);
       setSrvStatus('Đã lưu nhưng chưa kết nối được: ' + e.message);
     }
   };
@@ -88,86 +97,126 @@ export default function SettingsScreen({
     }
   };
 
+  const topPad = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 48;
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingTop: topPad }]}>
         <View style={styles.header}>
           <Text style={styles.title}>Cài đặt</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeTxt}>Xong</Text>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+            <Image source={ICONS.close} style={styles.closeIco} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <Text style={styles.sectionLabel}>MÁY CHỦ</Text>
           <View style={styles.card}>
-            <Text style={styles.secTitle}>Thông tin ứng dụng</Text>
-            <Text style={styles.meta}>Loại: {IS_BETA ? 'Bản Thử nghiệm (Beta)' : 'Bản Chính thức'}</Text>
-            <Text style={styles.meta}>Mã gói: {PACKAGE_NAME}</Text>
-            <Text style={styles.meta}>Phiên bản APK: v{APP_VERSION} (không tự ép cập nhật)</Text>
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.secTitle}>Địa chỉ Server</Text>
             <TextInput
               style={styles.input}
               value={urlDraft}
               onChangeText={setUrlDraft}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="https://ten-mien-cua-ban.com"
-              placeholderTextColor={COLORS.muted}
+              placeholder="http://127.0.0.1 hoặc https://..."
+              placeholderTextColor={COLORS.dim}
             />
-            <TouchableOpacity style={styles.btn} onPress={handleSaveServer}>
-              <Text style={styles.btnTxt}>Lưu & Kiểm tra kết nối</Text>
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleSaveServer} activeOpacity={0.85}>
+              <Text style={styles.primaryBtnTxt}>Lưu & kiểm tra kết nối</Text>
             </TouchableOpacity>
-            {!!srvStatus && <Text style={styles.meta}>{srvStatus}</Text>}
+            {!!srvStatus && (
+              <View style={styles.statusRow}>
+                {srvOk !== null && (
+                  <View
+                    style={[
+                      styles.dot,
+                      { backgroundColor: srvOk ? COLORS.success : COLORS.danger }
+                    ]}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.statusTxt,
+                    srvOk === true && { color: COLORS.success },
+                    srvOk === false && { color: COLORS.danger }
+                  ]}
+                >
+                  {srvStatus}
+                </Text>
+              </View>
+            )}
           </View>
 
+          <Text style={styles.sectionLabel}>TÀI KHOẢN</Text>
           <View style={styles.card}>
-            <Text style={styles.secTitle}>Hồ sơ tài khoản</Text>
-            <Text style={styles.label}>Tên hiển thị</Text>
+            <Text style={styles.fieldLabel}>Tên hiển thị</Text>
             <TextInput
               style={styles.input}
               value={newUsername}
               onChangeText={setNewUsername}
               autoCapitalize="none"
             />
-            <Text style={styles.label}>Mật khẩu hiện tại (chỉ nhập khi đổi MK)</Text>
+            <Text style={styles.fieldLabel}>Mật khẩu hiện tại</Text>
             <TextInput
               style={styles.input}
               value={curPwd}
               onChangeText={setCurPwd}
+              placeholder="Chỉ nhập khi muốn đổi"
+              placeholderTextColor={COLORS.dim}
               secureTextEntry
             />
-            <Text style={styles.label}>Mật khẩu mới</Text>
+            <Text style={styles.fieldLabel}>Mật khẩu mới</Text>
             <TextInput
               style={styles.input}
               value={newPwd}
               onChangeText={setNewPwd}
+              placeholder="Tối thiểu 4 ký tự"
+              placeholderTextColor={COLORS.dim}
               secureTextEntry
             />
-            {!!err && <Text style={[styles.meta, { color: COLORS.danger }]}>{err}</Text>}
-            {!!msg && <Text style={[styles.meta, { color: COLORS.success }]}>{msg}</Text>}
-            <TouchableOpacity style={styles.btn} onPress={handleSaveProfile}>
-              <Text style={styles.btnTxt}>Lưu hồ sơ</Text>
+            {!!err && <Text style={[styles.statusTxt, { color: COLORS.danger }]}>{err}</Text>}
+            {!!msg && <Text style={[styles.statusTxt, { color: COLORS.success }]}>{msg}</Text>}
+            <TouchableOpacity style={styles.secBtn} onPress={handleSaveProfile} activeOpacity={0.8}>
+              <Text style={styles.secBtnTxt}>Cập nhật hồ sơ</Text>
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            style={[styles.dangerBtn, { marginBottom: 10 }]}
-            onPress={() =>
-              Alert.alert('Xóa lịch sử?', 'Toàn bộ đoạn chat lưu trên máy này sẽ bị xóa.', [
-                { text: 'Hủy', style: 'cancel' },
-                { text: 'Xóa', style: 'destructive', onPress: onClearChats }
-              ])
-            }
-          >
-            <Text style={styles.dangerTxt}>Xóa lịch sử chat trên máy</Text>
-          </TouchableOpacity>
+          <Text style={styles.sectionLabel}>ỨNG DỤNG</Text>
+          <View style={styles.card}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Kênh</Text>
+              <Text style={styles.infoVal}>{IS_BETA ? 'Beta (Thử nghiệm)' : 'Chính thức'}</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Phiên bản</Text>
+              <Text style={styles.infoVal}>v{APP_VERSION}</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Mã gói</Text>
+              <Text style={styles.infoVal}>{PACKAGE_NAME}</Text>
+            </View>
+          </View>
 
-          <TouchableOpacity style={styles.dangerBtn} onPress={onLogout}>
-            <Text style={styles.dangerTxt}>Đăng xuất ({user && user.username})</Text>
-          </TouchableOpacity>
+          <View style={styles.dangerGroup}>
+            <TouchableOpacity
+              style={styles.dangerBtn}
+              activeOpacity={0.8}
+              onPress={() =>
+                Alert.alert('Xóa lịch sử chat?', 'Toàn bộ đoạn chat lưu trên máy này sẽ bị xóa.', [
+                  { text: 'Hủy', style: 'cancel' },
+                  { text: 'Xóa hết', style: 'destructive', onPress: onClearChats }
+                ])
+              }
+            >
+              <Text style={styles.dangerTxt}>Xóa lịch sử chat trên máy</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.dangerBtn} activeOpacity={0.8} onPress={onLogout}>
+              <Text style={styles.dangerTxt}>Đăng xuất ({user && user.username})</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </View>
     </Modal>
@@ -181,52 +230,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    backgroundColor: COLORS.surface
+    paddingVertical: 14
   },
-  title: { color: COLORS.text, fontSize: 18, fontWeight: '700' },
-  closeBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: COLORS.accent, borderRadius: 10 },
-  closeTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  body: { padding: 16, paddingBottom: 40 },
+  title: { color: COLORS.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  closeIco: { width: 16, height: 16, tintColor: COLORS.textSoft },
+  body: { paddingHorizontal: 18, paddingBottom: 48 },
+  sectionLabel: {
+    color: COLORS.muted,
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginTop: 14,
+    marginBottom: 8,
+    marginLeft: 4
+  },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 14,
-    marginBottom: 14,
     borderWidth: 1,
-    borderColor: COLORS.border
+    borderColor: COLORS.border,
+    gap: 10
   },
-  secTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', marginBottom: 10 },
-  label: { color: COLORS.muted, fontSize: 12, marginBottom: 4 },
-  meta: { color: COLORS.muted, fontSize: 12, marginTop: 6, lineHeight: 18 },
+  fieldLabel: { color: COLORS.muted, fontSize: 12.5, marginBottom: -4, marginLeft: 2 },
   input: {
     backgroundColor: COLORS.bg,
     color: COLORS.text,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 10,
-    fontSize: 14
-  },
-  btn: {
-    backgroundColor: COLORS.accent,
-    borderRadius: 10,
+    paddingHorizontal: 13,
     paddingVertical: 11,
-    alignItems: 'center'
+    fontSize: 14.5
   },
-  btnTxt: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  dangerBtn: {
-    backgroundColor: 'rgba(239,68,68,0.12)',
-    borderWidth: 1,
-    borderColor: COLORS.danger,
+  primaryBtn: {
+    backgroundColor: COLORS.primaryBtn,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center'
   },
-  dangerTxt: { color: COLORS.danger, fontWeight: '700', fontSize: 14 }
+  primaryBtnTxt: { color: COLORS.primaryBtnText, fontWeight: '700', fontSize: 14.5 },
+  secBtn: {
+    backgroundColor: COLORS.surfaceHover,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 2
+  },
+  secBtnTxt: { color: COLORS.text, fontWeight: '600', fontSize: 14.5 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  statusTxt: { color: COLORS.muted, fontSize: 12.5, flex: 1, lineHeight: 18 },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3
+  },
+  infoKey: { color: COLORS.muted, fontSize: 14 },
+  infoVal: { color: COLORS.text, fontSize: 14, fontWeight: '500' },
+  divider: { height: 1, backgroundColor: COLORS.border },
+  dangerGroup: { marginTop: 22, gap: 10 },
+  dangerBtn: {
+    backgroundColor: COLORS.dangerSoft,
+    borderWidth: 1,
+    borderColor: COLORS.dangerBorder,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center'
+  },
+  dangerTxt: { color: COLORS.danger, fontWeight: '600', fontSize: 14.5 }
 });

@@ -4,20 +4,24 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Image,
   StyleSheet,
   ScrollView,
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  StatusBar
 } from 'react-native';
 import { authRequest, checkServer, resetPassword, sendOtp, verifyOtp } from '../api';
+import { BRAND_EMBLEM, ICONS } from '../icons';
 import { saveServerUrl } from '../storage';
 import { COLORS, IS_BETA } from '../theme';
 
 export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
-  const [mode, setMode] = useState('login'); // login | register | reset
+  const [mode, setMode] = useState('login');
   const [serverUrl, setServerUrl] = useState(initialServerUrl);
   const [showServer, setShowServer] = useState(false);
+  const [pingOk, setPingOk] = useState(null);
   const [pingMsg, setPingMsg] = useState('');
   const [pinging, setPinging] = useState(false);
 
@@ -36,13 +40,16 @@ export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
   const handlePing = async () => {
     setPinging(true);
     setPingMsg('');
+    setPingOk(null);
     try {
       const clean = await saveServerUrl(serverUrl);
       setServerUrl(clean);
       const info = await checkServer(clean, IS_BETA ? 'beta' : 'stable');
-      setPingMsg('Kết nối OK' + (info.version ? ' • ' + info.version : ''));
+      setPingOk(true);
+      setPingMsg('Đã kết nối' + (info.version ? ' · ' + info.version : ''));
     } catch (e) {
-      setPingMsg('Lỗi: ' + e.message);
+      setPingOk(false);
+      setPingMsg(e.message);
     } finally {
       setPinging(false);
     }
@@ -122,7 +129,7 @@ export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
       const ar = await authRequest(clean, mode, { username: u, password, otpToken });
       if (ar.status === 403 && ar.data && ar.data.requireOtp) {
         setNeedOtp(true);
-        setError('Server yêu cầu xác minh OTP qua Email trước khi vào.');
+        setError('Tài khoản cần xác minh mã OTP qua Email.');
         return;
       }
       if (!ar.ok || !ar.data.ok || !ar.data.token) {
@@ -137,91 +144,90 @@ export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
     }
   };
 
+  const topPad = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44;
+
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingTop: topPad }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoWrap}>
-          <View style={styles.logoBox}>
-            <Text style={styles.logoTxt}>N</Text>
+        <View style={styles.hero}>
+          <Image source={BRAND_EMBLEM} style={styles.emblem} resizeMode="contain" />
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>Nexas AI</Text>
+            {IS_BETA && (
+              <View style={styles.betaPill}>
+                <Text style={styles.betaTxt}>BETA</Text>
+              </View>
+            )}
           </View>
-          <Text style={styles.title}>{IS_BETA ? 'Nexas AI Beta' : 'Nexas AI'}</Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeTxt}>
-              {IS_BETA ? 'THỬ NGHIỆM • APP GỐC' : 'CHÍNH THỨC • APP GỐC'}
-            </Text>
-          </View>
+          <Text style={styles.subtitle}>Đăng nhập để tiếp tục</Text>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.tabs}>
-            {[
-              ['login', 'Đăng nhập'],
-              ['register', 'Đăng ký'],
-              ['reset', 'Quên MK']
-            ].map(([id, label]) => (
-              <TouchableOpacity
-                key={id}
-                style={[styles.tab, mode === id && styles.tabActive]}
-                onPress={() => {
-                  setMode(id);
-                  setError('');
-                  setNotice('');
-                }}
-              >
-                <Text style={[styles.tabTxt, mode === id && styles.tabTxtActive]}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        <View style={styles.tabs}>
+          {[
+            ['login', 'Đăng nhập'],
+            ['register', 'Đăng ký'],
+            ['reset', 'Quên MK']
+          ].map(([id, label]) => (
+            <TouchableOpacity
+              key={id}
+              activeOpacity={0.8}
+              style={[styles.tab, mode === id && styles.tabActive]}
+              onPress={() => {
+                setMode(id);
+                setError('');
+                setNotice('');
+              }}
+            >
+              <Text style={[styles.tabTxt, mode === id && styles.tabTxtActive]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-          <Text style={styles.label}>Tên tài khoản</Text>
+        <View style={styles.form}>
           <TextInput
             style={styles.input}
             value={username}
             onChangeText={setUsername}
-            placeholder="admin hoặc tên của bạn"
-            placeholderTextColor={COLORS.muted}
+            placeholder="Tên tài khoản"
+            placeholderTextColor={COLORS.dim}
             autoCapitalize="none"
+            autoCorrect={false}
           />
 
           {(mode === 'reset' || needOtp) && (
-            <>
-              <Text style={styles.label}>Email</Text>
-              <View style={styles.row}>
-                <TextInput
-                  style={[styles.input, { flex: 1, marginBottom: 0 }]}
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="ten@gmail.com"
-                  placeholderTextColor={COLORS.muted}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-                {needOtp && mode !== 'reset' && (
-                  <TouchableOpacity
-                    style={styles.otpBtn}
-                    onPress={handleSendOtp}
-                    disabled={sendingOtp}
-                  >
-                    <Text style={styles.otpBtnTxt}>{sendingOtp ? '...' : 'Gửi mã'}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <View style={{ height: 12 }} />
-            </>
+            <View style={styles.row}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Email"
+                placeholderTextColor={COLORS.dim}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+              {needOtp && mode !== 'reset' && (
+                <TouchableOpacity
+                  style={styles.otpBtn}
+                  onPress={handleSendOtp}
+                  disabled={sendingOtp}
+                >
+                  <Text style={styles.otpBtnTxt}>{sendingOtp ? '...' : 'Gửi mã'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
 
           {needOtp && mode !== 'reset' && (
             <>
-              <Text style={styles.label}>Mã OTP (6 số)</Text>
               <TextInput
                 style={styles.input}
                 value={otpCode}
                 onChangeText={setOtpCode}
-                placeholder="123456"
-                placeholderTextColor={COLORS.muted}
+                placeholder="Mã OTP (6 số)"
+                placeholderTextColor={COLORS.dim}
                 keyboardType="number-pad"
                 maxLength={6}
               />
@@ -229,58 +235,84 @@ export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
             </>
           )}
 
-          <Text style={styles.label}>{mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}</Text>
           <TextInput
             style={styles.input}
             value={password}
             onChangeText={setPassword}
-            placeholder="Tối thiểu 4 ký tự"
-            placeholderTextColor={COLORS.muted}
+            placeholder={mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}
+            placeholderTextColor={COLORS.dim}
             secureTextEntry
           />
 
           {!!error && <Text style={styles.err}>{error}</Text>}
           {!!notice && <Text style={styles.ok}>{notice}</Text>}
 
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmit} disabled={loading}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
+            onPress={handleSubmit}
+            disabled={loading}
+          >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={COLORS.primaryBtnText} />
             ) : (
               <Text style={styles.primaryTxt}>
-                {mode === 'login' ? 'Vào Nexas AI' : mode === 'register' ? 'Tạo tài khoản' : 'Đổi mật khẩu'}
+                {mode === 'login' ? 'Tiếp tục' : mode === 'register' ? 'Tạo tài khoản' : 'Đổi mật khẩu'}
               </Text>
             )}
           </TouchableOpacity>
+        </View>
 
-          <TouchableOpacity style={styles.serverToggle} onPress={() => setShowServer(!showServer)}>
-            <Text style={styles.serverToggleTxt}>
-              {showServer ? 'Ẩn cấu hình server' : 'Server: ' + serverUrl}
-            </Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.serverToggle}
+          activeOpacity={0.7}
+          onPress={() => setShowServer(!showServer)}
+        >
+          <Text style={styles.serverToggleTxt} numberOfLines={1}>
+            {serverUrl}
+          </Text>
+          <Image
+            source={showServer ? ICONS.chevronDown : ICONS.chevronRight}
+            style={styles.serverChev}
+          />
+        </TouchableOpacity>
 
-          {showServer && (
-            <View style={styles.serverBox}>
-              <Text style={styles.label}>Địa chỉ server (HTTP LAN hoặc HTTPS)</Text>
-              <TextInput
-                style={styles.input}
-                value={serverUrl}
-                onChangeText={setServerUrl}
-                placeholder="http://192.168.1.5:9999"
-                placeholderTextColor={COLORS.muted}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <TouchableOpacity style={styles.secBtn} onPress={handlePing} disabled={pinging}>
-                <Text style={styles.secBtnTxt}>{pinging ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}</Text>
-              </TouchableOpacity>
-              {!!pingMsg && (
-                <Text style={[styles.info, pingMsg.startsWith('Lỗi') && { color: COLORS.danger }]}>
+        {showServer && (
+          <View style={styles.serverBox}>
+            <TextInput
+              style={styles.input}
+              value={serverUrl}
+              onChangeText={setServerUrl}
+              placeholder="http://127.0.0.1 hoặc https://..."
+              placeholderTextColor={COLORS.dim}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TouchableOpacity style={styles.secBtn} onPress={handlePing} disabled={pinging}>
+              <Text style={styles.secBtnTxt}>
+                {pinging ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}
+              </Text>
+            </TouchableOpacity>
+            {!!pingMsg && (
+              <View style={styles.statusRow}>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: pingOk ? COLORS.success : COLORS.danger }
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.statusTxt,
+                    { color: pingOk ? COLORS.success : COLORS.danger }
+                  ]}
+                >
                   {pingMsg}
                 </Text>
-              )}
-            </View>
-          )}
-        </View>
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -288,95 +320,103 @@ export default function AuthScreen({ initialServerUrl, onLoggedIn }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
-  logoWrap: { alignItems: 'center', marginBottom: 24 },
-  logoBox: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    backgroundColor: COLORS.accent,
-    alignItems: 'center',
+  scroll: {
+    flexGrow: 1,
     justifyContent: 'center',
-    marginBottom: 12
+    paddingHorizontal: 24,
+    paddingBottom: 36
   },
-  logoTxt: { color: '#fff', fontSize: 34, fontWeight: '800' },
-  title: { color: COLORS.text, fontSize: 26, fontWeight: '800' },
-  badge: {
-    marginTop: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+  hero: { alignItems: 'center', marginBottom: 32 },
+  emblem: { width: 82, height: 82, marginBottom: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: {
+    color: COLORS.text,
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.6
+  },
+  betaPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
     backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.accent
+    borderColor: COLORS.accentBorder
   },
-  badgeTxt: { color: COLORS.accent, fontSize: 11, fontWeight: '700' },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: COLORS.border
-  },
+  betaTxt: { color: COLORS.accent, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  subtitle: { color: COLORS.muted, fontSize: 14.5, marginTop: 6 },
   tabs: {
     flexDirection: 'row',
-    backgroundColor: COLORS.bg,
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
     padding: 4,
-    marginBottom: 16
-  },
-  tab: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
-  tabActive: { backgroundColor: COLORS.accent },
-  tabTxt: { color: COLORS.muted, fontSize: 13, fontWeight: '600' },
-  tabTxtActive: { color: '#fff' },
-  label: { color: COLORS.muted, fontSize: 12, marginBottom: 6, fontWeight: '600' },
-  input: {
-    backgroundColor: COLORS.bg,
-    color: COLORS.text,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontSize: 14,
-    marginBottom: 12
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  otpBtn: {
-    backgroundColor: COLORS.surface2,
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12
-  },
-  otpBtnTxt: { color: COLORS.accent, fontWeight: '700', fontSize: 13 },
-  primaryBtn: {
-    backgroundColor: COLORS.accent,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-    marginTop: 4
-  },
-  primaryTxt: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  secBtn: {
-    backgroundColor: COLORS.surface2,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
+    marginBottom: 18,
     borderWidth: 1,
     borderColor: COLORS.border
   },
-  secBtnTxt: { color: COLORS.text, fontSize: 13, fontWeight: '600' },
-  serverToggle: { marginTop: 14, alignItems: 'center' },
-  serverToggleTxt: { color: COLORS.muted, fontSize: 12 },
-  serverBox: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border
+  tab: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
+  tabActive: { backgroundColor: COLORS.surfaceHover },
+  tabTxt: { color: COLORS.muted, fontSize: 13.5, fontWeight: '600' },
+  tabTxtActive: { color: COLORS.text },
+  form: { gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: {
+    backgroundColor: COLORS.surface,
+    color: COLORS.text,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+    fontSize: 15
   },
-  err: { color: COLORS.danger, fontSize: 12, marginBottom: 10 },
-  ok: { color: COLORS.success, fontSize: 12, marginBottom: 10 },
-  info: { color: COLORS.muted, fontSize: 12, marginTop: 4, marginBottom: 8 }
+  otpBtn: {
+    backgroundColor: COLORS.surfaceHover,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14
+  },
+  otpBtnTxt: { color: COLORS.text, fontWeight: '600', fontSize: 14 },
+  primaryBtn: {
+    backgroundColor: COLORS.primaryBtn,
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 6
+  },
+  primaryTxt: { color: COLORS.primaryBtnText, fontSize: 15.5, fontWeight: '700' },
+  serverToggle: {
+    marginTop: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8
+  },
+  serverToggleTxt: { color: COLORS.dim, fontSize: 12.5, maxWidth: '82%' },
+  serverChev: { width: 13, height: 13, tintColor: COLORS.dim },
+  serverBox: {
+    marginTop: 6,
+    gap: 10,
+    backgroundColor: COLORS.drawer,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border
+  },
+  secBtn: {
+    backgroundColor: COLORS.surfaceHover,
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: 'center'
+  },
+  secBtnTxt: { color: COLORS.text, fontSize: 13.5, fontWeight: '600' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 2 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  statusTxt: { fontSize: 12.5, flex: 1 },
+  err: { color: COLORS.danger, fontSize: 13, lineHeight: 18 },
+  ok: { color: COLORS.success, fontSize: 13, lineHeight: 18 },
+  info: { color: COLORS.muted, fontSize: 12.5, lineHeight: 18 }
 });
