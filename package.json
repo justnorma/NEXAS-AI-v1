@@ -1,0 +1,27 @@
+{
+  "name": "nexas-ai-native",
+  "version": "1.0.0",
+  "main": "expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "build:beta": "APP_VARIANT=beta eas build -p android --profile beta",
+    "build:official": "APP_VARIANT=official eas build -p android --profile official"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "1.23.1",
+    "expo": "~52.0.0",
+    "expo-build-properties": "~0.13.1",
+    "expo-constants": "~17.0.3",
+    "expo-document-picker": "~12.0.2",
+    "expo-file-system": "~18.0.6",
+    "expo-image-picker": "~16.0.6",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "0.76.7"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2"
+  },
+  "private": true
+}

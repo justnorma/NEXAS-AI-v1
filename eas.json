@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": ">= 12.0.0"
+  },
+  "build": {
+    "beta": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "beta"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "official": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "official"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}

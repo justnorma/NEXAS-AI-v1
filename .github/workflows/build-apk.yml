@@ -1,0 +1,89 @@
+name: Build Nexas Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Chon ban muon dong goi APK'
+        required: true
+        default: 'beta'
+        type: choice
+        options:
+          - beta
+          - official
+      server_url:
+        description: 'Link server mac dinh (VD: https://ten-mien.com hoac http://192.168.1.5:9999)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lay ma nguon
+        uses: actions/checkout@v4
+
+      - name: Cai Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cai Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cai thu vien
+        run: npm install --legacy-peer-deps
+
+      - name: Tao du an Android goc (Prebuild)
+        env:
+          APP_VARIANT: ${{ inputs.variant }}
+          DEFAULT_SERVER_URL: ${{ inputs.server_url }}
+        run: npx expo prebuild --platform android --clean
+
+      - name: Bien dich APK
+        env:
+          APP_VARIANT: ${{ inputs.variant }}
+          DEFAULT_SERVER_URL: ${{ inputs.server_url }}
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Ky APK (ho tro Android 11+)
+        run: |
+          OUT_DIR="android/app/build/outputs/apk/release"
+          mkdir -p dist
+          TARGET="dist/Nexas-AI-${{ inputs.variant }}.apk"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          KEYSTORE="$HOME/.android/nexas-release.keystore"
+          KS_PASS="nexas123456"
+          KEY_ALIAS="nexas"
+
+          if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$KEYSTORE"
+            KS_PASS="${{ secrets.KEYSTORE_PASS }}"
+            KEY_ALIAS="${{ secrets.KEY_ALIAS }}"
+          else
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -storetype PKCS12 -keystore "$KEYSTORE"               -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000               -storepass "$KS_PASS" -keypass "$KS_PASS"               -dname "CN=Nexas AI, OU=Mobile, O=Nexas, C=VN"
+          fi
+
+          if [ -f "$OUT_DIR/app-release-unsigned.apk" ]; then
+            SRC_APK="$OUT_DIR/app-release-unsigned.apk"
+          else
+            SRC_APK="$OUT_DIR/app-release.apk"
+          fi
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$SRC_APK" dist/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE"             --ks-key-alias "$KEY_ALIAS"             --ks-pass "pass:$KS_PASS"             --key-pass "pass:$KS_PASS"             --out "$TARGET" dist/aligned.apk
+          "$BUILD_TOOLS/apksigner" verify "$TARGET"
+
+      - name: Tai file APK len ket qua
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexas-AI-${{ inputs.variant }}-apk
+          path: dist/Nexas-AI-${{ inputs.variant }}.apk
